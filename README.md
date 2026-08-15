@@ -53,6 +53,13 @@ each other. Tool names and schemas match the operation IDs documented at
 [`https://raccha.ai/docs/`](https://raccha.ai/docs/) (Swagger UI over the real
 spec). Call `tools/list` against the endpoint above for the live, current set.
 
+## About the Dockerfile in this repo
+
+It does not build raccha.ai's server. It builds a thin nginx reverse proxy
+onto the real, live endpoint at `https://raccha.ai/mcp`, for directories that
+require a runnable container to verify a server responds to MCP
+introspection. The actual service source stays closed.
+
 ## More
 
 - Machine-readable index: [`https://raccha.ai/llms.txt`](https://raccha.ai/llms.txt)
