@@ -10,6 +10,18 @@ crawl GitHub can discover and list a server that otherwise has nothing to
 crawl. Everything here is real: the endpoint, the auth flow, the tool names.
 Nothing here is placeholder.
 
+## Discover
+
+The server publishes a pre-standard `.well-known/mcp` discovery document:
+
+```
+GET https://raccha.ai/.well-known/mcp
+```
+
+It returns the same metadata as the Official MCP Registry `server.json`,
+including the streamable HTTP endpoint below. Clients can connect without
+hard-coding URLs.
+
 ## Connect
 
 The server is a real remote MCP endpoint, not a local package:
@@ -59,6 +71,13 @@ It does not build raccha.ai's server. It builds a thin nginx reverse proxy
 onto the real, live endpoint at `https://raccha.ai/mcp`, for directories that
 require a runnable container to verify a server responds to MCP
 introspection. The actual service source stays closed.
+
+## For Kimi / Kimi Code users
+
+A zero-info onboarding skill lives in this repo at
+`.kimi-code/skills/raccha-mcp/SKILL.md`. It tells an agent how to discover the
+endpoint, run the DCR + device-code flow, and store the resulting credential
+without asking the user for URLs or pre-shared secrets.
 
 ## More
 
