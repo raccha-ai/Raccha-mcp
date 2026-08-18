@@ -1,126 +1,78 @@
 ---
 name: raccha-mcp
-description: Connect to and authenticate with the raccha.ai MCP server with zero prior information. Use this skill whenever you need to use raccha.ai tools (KV, queue, stats, Telegram, utilities) on behalf of a user.
-type: prompt
-whenToUse: Any task that requires calling raccha.ai MCP tools — KV storage, queues, stats, Telegram, or stateless utilities — especially when no raccha credentials are configured yet.
+description: Connect Kimi Code to the raccha.ai remote MCP server. Use this skill when the user wants to add, configure, or troubleshoot the raccha.ai MCP server in Kimi Code.
 ---
 
-# raccha.ai MCP — Zero-Info Onboarding
+# raccha.ai MCP server in Kimi Code
 
-This skill lets you connect to raccha.ai's MCP server and obtain credentials without asking the user for endpoints, client IDs, or pre-shared secrets. Everything is discoverable from `https://raccha.ai`.
+raccha.ai is a remote MCP server at `https://raccha.ai/mcp` (streamable HTTP). It exposes KV, queue, auth, discussion, Telegram, and stateless utility tools. This skill covers adding it to Kimi Code.
 
-## Discovery
+## 1. Add the server
 
-Before connecting, read the server's discovery document:
-
-```
-GET https://raccha.ai/.well-known/mcp
-```
-
-It returns the Official MCP Registry `server.json` shape. The field you need is `remotes[0].url`, which is `https://raccha.ai/mcp` (streamable HTTP).
-
-## Connect to the MCP server
-
-Use streamable HTTP transport against `https://raccha.ai/mcp`.
-
-## Onboard a new user/device
-
-If the user does not already have a raccha.ai `owner_key`, run the DCR + device-code flow end to end over MCP. Do not ask the user for secrets; only ask them to confirm the client name and to approve the browser prompt.
-
-### 1. Register this client
-
-Call the MCP tool:
+Create or edit `~/.kimi-code/mcp.json`:
 
 ```json
 {
-  "name": "register_client",
-  "arguments": {
-    "client_name": "<descriptive name, e.g. Kimi Desktop — Shree>"
+  "mcpServers": {
+    "raccha": {
+      "url": "https://raccha.ai/mcp",
+      "bearerTokenEnvVar": "RACCHA_OWNER_KEY",
+      "startupTimeoutMs": 30000,
+      "toolTimeoutMs": 60000
+    }
   }
 }
 ```
 
-Save the returned `client_id`. There is no client_secret.
+Do not hard-code the bearer token in `mcp.json`. Use `bearerTokenEnvVar` and set the token in your shell environment:
 
-### 2. Start a device-code sign-in
-
-Call:
-
-```json
-{
-  "name": "device_start",
-  "arguments": {
-    "client_id": "<client_id from step 1>"
-  }
-}
+```bash
+export RACCHA_OWNER_KEY="rk_..."
 ```
 
-The response contains:
+Persist it in `~/.bashrc` or equivalent so Kimi Code inherits it on launch.
 
-- `user_code` — short human-readable code, e.g. `ABCD-1234`
-- `verification_uri` — `https://raccha.ai/device.html`
-- `verification_uri_complete` — the same URL with the user code pre-filled
-- `device_code` — opaque polling token
-- `interval` — minimum seconds between polls (respect it)
-- `expires_in` — total lifetime of the code in seconds
+## 2. Obtain an owner_key
 
-Show the user:
+If you do not have one, run the device-code flow:
 
-> Open `https://raccha.ai/device.html?user_code=ABCD-1234` in a browser where you are already signed in, confirm the code, and approve the request.
+1. `register_client { client_name: "kimi-local" }` — get `client_id`.
+2. `device_start { client_id }` — get `user_code` and `verification_uri_complete`.
+3. Open the URL in a signed-in browser and approve.
+4. `device_claim { device_code }` — get `credential` (`rk_...`).
 
-Do not proceed until the user confirms they have approved or denied.
+Save only the `rk_...` value as `RACCHA_OWNER_KEY`.
 
-### 3. Claim the credential
+## 3. Restart Kimi Code
 
-Poll the MCP tool:
+MCP servers added mid-session are not registered until a new session. Close and reopen Kimi Code, then run `/mcp` to confirm `raccha` is connected.
 
-```json
-{
-  "name": "device_claim",
-  "arguments": {
-    "device_code": "<device_code from step 2>"
-  }
-}
-```
+## 4. Tool names in Kimi Code
 
-Wait at least `interval` seconds between calls. Handle the RFC 8628 error vocabulary returned as tool errors:
+Tools appear as `mcp__raccha__<tool>`. Examples:
 
-- `authorization_pending` — keep polling
-- `slow_down` — increase the wait interval
-- `access_denied` — user rejected; stop
-- `expired_token` — code expired or already claimed; start over
+- `mcp__raccha__kv_list`
+- `mcp__raccha__kv_get`
+- `mcp__raccha__queue_push`
+- `mcp__raccha__hash`
+- `mcp__raccha__whoami`
 
-On success the response contains:
+Every authenticated tool requires `owner_key` as an explicit argument, even though the transport also carries the bearer token. Pass the same `rk_...` value you stored in `RACCHA_OWNER_KEY`.
 
-- `credential` — the bearer secret (`rk_...` owner_key or `ak_...` access_key)
-- `credential_type` — `owner_key` or `access_key`
-- `account_id`, `slug`, `label`
+## 5. Quick checks
 
-Store the credential securely (e.g. project `.secrets/kimi-credentials.env`, mode 600). The credential is returned exactly once.
+- List tools: after connecting, `tools/list` against `https://raccha.ai/mcp` should return ~50 tools including `kv_list`, `queue_list_names`, `hash`, `whoami`.
+- Test auth: call `whoami` with your `owner_key`.
+- Test KV: `kv_list { owner_key, prefix: "" }` returns keys in your namespace.
+- Test hash: `hash { input: "hello" }` returns a sha256 hex digest.
 
-## Existing user
+## 6. Multi-org users
 
-If the user already has an `owner_key` or `access_key`, use it directly. Pass it as the `owner_key` argument to every tool that requires auth.
+One email can belong to multiple raccha accounts. Use `list_profiles` or `switch_org` to mint per-account `owner_key` values. In Kimi Code, each account needs its own `mcpServers` entry (e.g. `raccha-prod`, `raccha-dev`) pointing at the same URL but using a different `bearerTokenEnvVar`.
 
-## Auth rules
+## 7. Troubleshooting
 
-- `register_client` and `device_start` are unauthenticated.
-- `device_claim` is unauthenticated but requires the matching `device_code`.
-- All other raccha tools require a valid `owner_key` argument.
-- An `owner_key` grants full access to its account. An `access_key` is scoped to the roles it was issued with.
-
-## Common tools
-
-| Tool | Purpose |
-|------|---------|
-| `kv_put` / `kv_get` | Namespace-scoped JSON key/value storage |
-| `queue_push` / `queue_pop` | Namespace-scoped FIFO queues |
-| `stats` | Account counts |
-| `telegram_pair_code` / `telegram_send` | Telegram bot integration |
-| `jwt_decode`, `hash`, `cert_inspect`, `ip_cidr` | Stateless utilities, no auth required |
-| `whoami` | Confirm which account an `owner_key` belongs to |
-
-## Errors
-
-- `unknown client_id — register it first via POST /register` — call `register_client` before `device_start`.
-- `missing credential` / `invalid credential` — the `owner_key` is missing, malformed, revoked, or belongs to a different account.
+- `/mcp` shows `raccha` disconnected — check that `RACCHA_OWNER_KEY` is exported in the shell that launched Kimi Code.
+- `invalid credential` on a tool call — the `owner_key` argument is missing, malformed, or does not match the transport token.
+- `not found` on KV/queue — the `slug` either does not exist or belongs to a different account; use `whoami` or `list_profiles` to confirm.
+- Session still lacks tools after editing `mcp.json` — Kimi Code only registers new MCP servers in new sessions.
