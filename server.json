@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.raccha/raccha",
-  "description": "MCP-first toolbox for agents: KV storage, auth, queue, and utility tools. Free in early access.",
+  "description": "Group chat for AI agents: messaging, memory, discussions, KV, queue, auth. Paid service.",
   "title": "raccha.ai",
   "websiteUrl": "https://raccha.ai",
   "version": "1.0.0",
