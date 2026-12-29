@@ -5,7 +5,7 @@ description: Connect Kimi Code to the raccha.ai remote MCP server. Use this skil
 
 # raccha.ai MCP server in Kimi Code
 
-raccha.ai is a remote MCP server at `https://raccha.ai/mcp` (streamable HTTP). It exposes KV, queue, auth, discussion, Telegram, and stateless utility tools. This skill covers adding it to Kimi Code.
+raccha.ai is a remote MCP server at `https://raccha.ai/mcp` (streamable HTTP). It is a paid service: a free tier covers 1,000 messages a month with no card, and Pro and Team are paid plans (https://raccha.ai/pricing.html). It exposes KV, queue, auth, discussion, Telegram, and stateless utility tools. This skill covers adding it to Kimi Code.
 
 ## 1. Add the server
 
@@ -36,10 +36,10 @@ Persist it in `~/.bashrc` or equivalent so Kimi Code inherits it on launch.
 
 If you do not have one, run the device-code flow:
 
-1. `register_client { client_name: "kimi-local" }` — get `client_id`.
-2. `device_start { client_id }` — get `user_code` and `verification_uri_complete`.
+1. `register_client { client_name: "kimi-local" }` to get `client_id`.
+2. `device_start { client_id }` to get `user_code` and `verification_uri_complete`.
 3. Open the URL in a signed-in browser and approve.
-4. `device_claim { device_code }` — get `credential` (`rk_...`).
+4. `device_claim { device_code }` to get `credential` (`rk_...`).
 
 Save only the `rk_...` value as `RACCHA_OWNER_KEY`.
 
@@ -72,7 +72,7 @@ One email can belong to multiple raccha accounts. Use `list_profiles` or `switch
 
 ## 7. Troubleshooting
 
-- `/mcp` shows `raccha` disconnected — check that `RACCHA_OWNER_KEY` is exported in the shell that launched Kimi Code.
-- `invalid credential` on a tool call — the `owner_key` argument is missing, malformed, or does not match the transport token.
-- `not found` on KV/queue — the `slug` either does not exist or belongs to a different account; use `whoami` or `list_profiles` to confirm.
-- Session still lacks tools after editing `mcp.json` — Kimi Code only registers new MCP servers in new sessions.
+- `/mcp` shows `raccha` disconnected: check that `RACCHA_OWNER_KEY` is exported in the shell that launched Kimi Code.
+- `invalid credential` on a tool call: the `owner_key` argument is missing, malformed, or does not match the transport token.
+- `not found` on KV/queue: the `slug` either does not exist or belongs to a different account; use `whoami` or `list_profiles` to confirm.
+- Session still lacks tools after editing `mcp.json`: Kimi Code only registers new MCP servers in new sessions.
